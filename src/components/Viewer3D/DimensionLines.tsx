@@ -1,5 +1,6 @@
 import { Html, Line } from '@react-three/drei';
-import { DIMS, type LayerId } from '../../data/houseModel';
+import type { LayerId } from '../../data/houseModel';
+import type { HouseVariantSpec } from '../../data/variants';
 
 interface DimSegmentProps {
   start: [number, number, number];
@@ -29,95 +30,113 @@ function DimSegment({ start, end, label, color = '#0f766e' }: DimSegmentProps) {
   );
 }
 
-export function DimensionLines({ visibleLayers }: { visibleLayers: Record<LayerId, boolean> }) {
-  const W = DIMS.TOTAL_W;
-  const D = DIMS.TOTAL_D;
-  const H = DIMS.HOUSE_D;
+export function DimensionLines({
+  variant,
+  visibleLayers,
+}: {
+  variant: HouseVariantSpec;
+  visibleLayers: Record<LayerId, boolean>;
+}) {
+  const d = variant.dims;
+  const W = d.TOTAL_W;
+  const D = d.TOTAL_D;
+  const H = d.HOUSE_D;
   const hasWalls = visibleLayers.wallFrame || visibleLayers.wallPanels;
   const hasRoof = visibleLayers.roofFrame || visibleLayers.roofMetal;
 
   return (
     <group>
-      {/* Ancho total 2.44 m */}
+      {/* Ancho total */}
       <DimSegment
-        start={[0, 0.02, D + 0.42]}
-        end={[W, 0.02, D + 0.42]}
-        label="Ancho 2.44 m"
+        start={[0, 0.02, D + 0.38]}
+        end={[W, 0.02, D + 0.38]}
+        label={`Ancho ${W.toFixed(2)} m`}
         color="#0f766e"
       />
-      {/* Profundidad total 3.05 m */}
+      {/* Profundidad total */}
       <DimSegment
-        start={[W + 0.45, 0.02, 0]}
-        end={[W + 0.45, 0.02, D]}
-        label="Total 3.05 m"
+        start={[W + 0.4, 0.02, 0]}
+        end={[W + 0.4, 0.02, D]}
+        label={`Total ${D.toFixed(2)} m`}
         color="#0f766e"
-      />
-      {/* Casita interior 1.83 m */}
-      <DimSegment
-        start={[-0.45, 0.02, 0]}
-        end={[-0.45, 0.02, H]}
-        label="Casita 1.83 m"
-        color="#b45309"
-      />
-      {/* Galería 1.22 m */}
-      <DimSegment
-        start={[-0.45, 0.02, H]}
-        end={[-0.45, 0.02, D]}
-        label="Galería 1.22 m"
-        color="#0369a1"
       />
 
-      {/* Altura lateral 1.83 m (solo cuando hay paredes) */}
-      {hasWalls && (
+      {/* Casita interior + Galería si corresponde */}
+      {variant.hasPorch ? (
+        <>
+          <DimSegment
+            start={[-0.4, 0.02, 0]}
+            end={[-0.4, 0.02, H]}
+            label={`Casita ${H.toFixed(2)} m`}
+            color="#b45309"
+          />
+          <DimSegment
+            start={[-0.4, 0.02, H]}
+            end={[-0.4, 0.02, D]}
+            label={`Galería ${d.PORCH_D.toFixed(2)} m`}
+            color="#0369a1"
+          />
+        </>
+      ) : (
         <DimSegment
-          start={[W + 0.45, DIMS.WALL_Y0, 0.02]}
-          end={[W + 0.45, DIMS.WALL_Y1, 0.02]}
-          label="Pared 1.83 m"
+          start={[-0.38, 0.02, 0]}
+          end={[-0.38, 0.02, D]}
+          label={`Fondo ${D.toFixed(2)} m`}
           color="#b45309"
         />
       )}
 
-      {/* Altura cumbrera 2.44 m desde el piso (solo cuando hay techo o mojinete) */}
+      {/* Altura lateral */}
+      {hasWalls && (
+        <DimSegment
+          start={[W + 0.4, d.WALL_Y0, 0.02]}
+          end={[W + 0.4, d.WALL_Y1, 0.02]}
+          label={`Pared ${d.WALL_H.toFixed(2)} m`}
+          color="#b45309"
+        />
+      )}
+
+      {/* Altura cumbrera desde el piso */}
       {hasRoof && (
         <DimSegment
-          start={[W / 2, DIMS.WALL_Y0, -0.58]}
-          end={[W / 2, DIMS.RIDGE_Y, -0.58]}
-          label="Cumbrera 2.44 m"
+          start={[W / 2, d.WALL_Y0, -0.52]}
+          end={[W / 2, d.RIDGE_Y, -0.52]}
+          label={`Cumbrera ${(d.RIDGE_Y - d.WALL_Y0).toFixed(2)} m`}
           color="#7c2d12"
         />
       )}
 
-      {/* Aberturas (solo cuando hay paredes) */}
+      {/* Aberturas */}
       {hasWalls && (
         <>
           <Html
-            position={[(DIMS.DOOR_X0 + DIMS.DOOR_X1) / 2, DIMS.WALL_Y0 + 0.35, DIMS.HOUSE_D + 0.16]}
+            position={[(d.DOOR_X0 + d.DOOR_X1) / 2, d.WALL_Y0 + 0.34, d.HOUSE_D + 0.16]}
             center
             distanceFactor={9}
             style={{ pointerEvents: 'none' }}
           >
             <span className="px-1.5 py-0.5 rounded bg-amber-50/95 border border-amber-400 text-amber-900 text-[9px] font-semibold font-mono whitespace-nowrap shadow-sm">
-              Puerta 60×140
+              {d.DOOR_LABEL}
             </span>
           </Html>
           <Html
-            position={[(DIMS.FRONT_WIN_X0 + DIMS.FRONT_WIN_X1) / 2, DIMS.WALL_Y0 + 1.15, DIMS.HOUSE_D + 0.16]}
+            position={[(d.FRONT_WIN_X0 + d.FRONT_WIN_X1) / 2, d.WALL_Y0 + 1.08, d.HOUSE_D + 0.16]}
             center
             distanceFactor={9}
             style={{ pointerEvents: 'none' }}
           >
             <span className="px-1.5 py-0.5 rounded bg-sky-50/95 border border-sky-400 text-sky-900 text-[9px] font-semibold font-mono whitespace-nowrap shadow-sm">
-              Vent. 60×60
+              {d.WIN_LABEL}
             </span>
           </Html>
           <Html
-            position={[-0.16, DIMS.WALL_Y0 + 1.15, (DIMS.LEFT_WIN_Z0 + DIMS.LEFT_WIN_Z1) / 2]}
+            position={[-0.16, d.WALL_Y0 + 1.08, (d.LEFT_WIN_Z0 + d.LEFT_WIN_Z1) / 2]}
             center
             distanceFactor={9}
             style={{ pointerEvents: 'none' }}
           >
             <span className="px-1.5 py-0.5 rounded bg-sky-50/95 border border-sky-400 text-sky-900 text-[9px] font-semibold font-mono whitespace-nowrap shadow-sm">
-              Vent. 60×60
+              {d.WIN_LABEL}
             </span>
           </Html>
         </>

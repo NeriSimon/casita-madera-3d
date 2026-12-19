@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Layers, Printer, Scissors, Sparkles } from 'lucide-react';
-import { SHEET_LAYOUTS, TIMBER_CUT_PLAN } from '../../utils/cuttingOptimizer';
+import type { HouseVariantSpec } from '../../data/variants';
 
 const GROUP_COLORS: Record<string, string> = {
   'Base y vigas': '#d97706',
@@ -13,22 +13,35 @@ const GROUP_COLORS: Record<string, string> = {
   'Clavaderas de techo': '#475569',
 };
 
-export function CuttingPlansView() {
+export function CuttingPlansView({ variant }: { variant: HouseVariantSpec }) {
   const [subTab, setSubTab] = useState<'plates' | 'timbers'>('plates');
+  const cutPlan = variant.timberCutPlan;
+  const sheetLayouts = variant.sheetLayouts;
 
   const avgPlateUsage = Math.round(
-    SHEET_LAYOUTS.reduce((acc, s) => acc + s.usagePercent, 0) / SHEET_LAYOUTS.length
+    sheetLayouts.reduce((acc, s) => acc + s.usagePercent, 0) / sheetLayouts.length
   );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-12">
-      {/* Header resumen */}
       <div className="flex flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-stone-900">Planos de Corte a Escala</h2>
+          <div className="inline-flex items-center gap-2">
+            <h2 className="text-xl font-bold text-stone-900">Planos de Corte a Escala</h2>
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+              {variant.name}
+            </span>
+          </div>
           <p className="mt-1 text-sm text-stone-600">
-            Optimización exacta para <strong>9 placas de fenólico 18 mm (244 × 122 cm)</strong> y{' '}
-            <strong>{TIMBER_CUT_PLAN.totalBars} listones de pino bruto 2"×2" de 3.05 m</strong> (sierra kerf 3 mm).
+            Optimización exacta para{' '}
+            <strong>
+              {variant.plateCount} placas de fenólico 18 mm (244 × 122 cm)
+            </strong>{' '}
+            y{' '}
+            <strong>
+              {cutPlan.totalBars} listones de pino bruto 2"×2" de 3.05 m
+            </strong>{' '}
+            (sierra kerf 3 mm).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0 md:flex-nowrap print:hidden">
@@ -40,7 +53,7 @@ export function CuttingPlansView() {
                 : 'border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
             }`}
           >
-            <Layers className="h-4 w-4" /> 9 Placas Fenólico
+            <Layers className="h-4 w-4" /> {variant.plateCount} Placas Fenólico
           </button>
           <button
             onClick={() => setSubTab('timbers')}
@@ -50,7 +63,7 @@ export function CuttingPlansView() {
                 : 'border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
             }`}
           >
-            <Scissors className="h-4 w-4" /> Listones 2"×2" ({TIMBER_CUT_PLAN.totalBars})
+            <Scissors className="h-4 w-4" /> Listones 2"×2" ({cutPlan.totalBars})
           </button>
           <button
             onClick={() => window.print()}
@@ -61,25 +74,32 @@ export function CuttingPlansView() {
         </div>
       </div>
 
-      {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-stone-200 bg-white p-4">
           <div className="text-xs font-medium text-stone-500">Placas Fenólico 18 mm</div>
-          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">9 un.</div>
-          <div className="text-[11px] text-emerald-700">{avgPlateUsage}% aprovech. incl. sobrantes útiles</div>
+          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">{variant.plateCount} un.</div>
+          <div className="text-[11px] text-emerald-700">
+            {avgPlateUsage}% aprovech. incl. sobrantes útiles
+          </div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-4">
           <div className="text-xs font-medium text-stone-500">Listones 2"×2" (3.05 m)</div>
-          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">{TIMBER_CUT_PLAN.totalBars} un.</div>
-          <div className="text-[11px] text-amber-700">Comprar {TIMBER_CUT_PLAN.totalBarsWithMargin} con 10% margen</div>
+          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">{cutPlan.totalBars} un.</div>
+          <div className="text-[11px] text-amber-700">
+            Comprar {cutPlan.totalBarsWithMargin} con 10% margen
+          </div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-4">
           <div className="text-xs font-medium text-stone-500">Piezas de madera cortadas</div>
-          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">{TIMBER_CUT_PLAN.totalPieces}</div>
-          <div className="text-[11px] text-stone-500">Desperdicio optimizado: {TIMBER_CUT_PLAN.wastePercent}%</div>
+          <div className="mt-1 font-mono text-2xl font-bold text-stone-900">{cutPlan.totalPieces}</div>
+          <div className="text-[11px] text-stone-500">
+            Desperdicio optimizado: {cutPlan.wastePercent}%
+          </div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <div className="text-xs font-medium text-stone-500">Placa 3 (Mojinetes)</div>
+          <div className="text-xs font-medium text-stone-500">
+            {variant.id === 'compact' ? 'Placa 1 (Piso)' : 'Placa 3 (Mojinetes)'}
+          </div>
           <div className="mt-1 inline-flex items-center gap-1 font-mono text-2xl font-bold text-emerald-700">
             <Sparkles className="h-5 w-5" /> 100%
           </div>
@@ -87,7 +107,6 @@ export function CuttingPlansView() {
         </div>
       </div>
 
-      {/* Subtab Placas */}
       {subTab === 'plates' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-4 text-xs text-stone-600">
@@ -106,9 +125,9 @@ export function CuttingPlansView() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            {SHEET_LAYOUTS.map((sheet) => (
+            {sheetLayouts.map((sheet) => (
               <div
-                key={sheet.plateNumber}
+                key={`${variant.id}-${sheet.plateNumber}`}
                 className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4 shadow-sm break-inside-avoid"
               >
                 <div className="mb-3 flex items-start justify-between gap-2">
@@ -130,7 +149,6 @@ export function CuttingPlansView() {
                   </div>
                 </div>
 
-                {/* SVG a escala exacta 244 x 122 */}
                 <div className="overflow-hidden rounded-xl border border-stone-300 bg-stone-50 p-2">
                   <svg
                     viewBox="-14 -14 272 148"
@@ -140,7 +158,7 @@ export function CuttingPlansView() {
                   >
                     <defs>
                       <pattern
-                        id={`hatch-${sheet.plateNumber}`}
+                        id={`hatch-${variant.id}-${sheet.plateNumber}`}
                         width="8"
                         height="8"
                         patternTransform="rotate(45 0 0)"
@@ -150,11 +168,17 @@ export function CuttingPlansView() {
                       </pattern>
                     </defs>
 
-                    {/* Cotas exteriores */}
                     <line x1="0" y1="-6" x2="244" y2="-6" stroke="#64748b" strokeWidth="0.9" />
                     <line x1="0" y1="-9" x2="0" y2="-3" stroke="#64748b" strokeWidth="0.9" />
                     <line x1="244" y1="-9" x2="244" y2="-3" stroke="#64748b" strokeWidth="0.9" />
-                    <text x="122" y="-8.2" textAnchor="middle" fontSize="6.5" fill="#334155" fontFamily="JetBrains Mono, monospace">
+                    <text
+                      x="122"
+                      y="-8.2"
+                      textAnchor="middle"
+                      fontSize="6.5"
+                      fill="#334155"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
                       244 cm
                     </text>
 
@@ -173,10 +197,8 @@ export function CuttingPlansView() {
                       122 cm
                     </text>
 
-                    {/* Borde placa */}
                     <rect x="0" y="0" width="244" height="122" fill="#e7e5e4" stroke="#57534e" strokeWidth="1.2" />
 
-                    {/* Regiones */}
                     {sheet.regions.map((r) => {
                       const pts = r.points.map(([x, y]) => `${x},${y}`).join(' ');
                       const strokeColor =
@@ -195,13 +217,13 @@ export function CuttingPlansView() {
                             strokeDasharray={r.kind === 'cutout' || r.kind === 'spare' ? '3 2' : undefined}
                           />
                           {r.kind === 'cutout' && (
-                            <polygon points={pts} fill={`url(#hatch-${sheet.plateNumber})`} />
+                            <polygon points={pts} fill={`url(#hatch-${variant.id}-${sheet.plateNumber})`} />
                           )}
                           <text
                             x={r.textX}
                             y={r.sublabel ? r.textY - 2.5 : r.textY + 1.5}
                             textAnchor="middle"
-                            fontSize={r.kind === 'cutout' ? 5.6 : 7.2}
+                            fontSize={r.kind === 'cutout' ? 5.3 : 6.8}
                             fontWeight="700"
                             fill="#1c1917"
                             fontFamily="Inter, sans-serif"
@@ -211,9 +233,9 @@ export function CuttingPlansView() {
                           {r.sublabel && (
                             <text
                               x={r.textX}
-                              y={r.textY + 5.8}
+                              y={r.textY + 5.6}
                               textAnchor="middle"
-                              fontSize="5.8"
+                              fontSize="5.4"
                               fill="#44403c"
                               fontFamily="JetBrains Mono, monospace"
                             >
@@ -240,10 +262,8 @@ export function CuttingPlansView() {
         </div>
       )}
 
-      {/* Subtab Listones 2"x2" */}
       {subTab === 'timbers' && (
         <div className="space-y-6">
-          {/* Tabla resumen por largo */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h3 className="mb-3 text-base font-bold text-stone-900">
               Resumen de cortes agrupados por largo (Pino bruto 2"×2")
@@ -259,7 +279,7 @@ export function CuttingPlansView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {TIMBER_CUT_PLAN.summaryByLength.map((row) => (
+                  {cutPlan.summaryByLength.map((row) => (
                     <tr key={row.lengthCm} className="hover:bg-stone-50">
                       <td className="py-2 pr-4 font-mono font-bold text-stone-900">
                         {row.lengthCm.toFixed(1)} cm
@@ -278,24 +298,27 @@ export function CuttingPlansView() {
             </div>
           </div>
 
-          {/* Leyenda colores */}
           <div className="flex flex-wrap gap-3 text-[11px] font-medium text-stone-600">
-            {Object.entries(GROUP_COLORS).map(([group, color]) => (
-              <span key={group} className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }} />
-                {group}
-              </span>
-            ))}
+            {Object.entries(GROUP_COLORS)
+              .filter(([group]) => variant.hasPorch || group !== 'Galería y baranda')
+              .map(([group, color]) => (
+                <span key={group} className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }} />
+                  {group}
+                </span>
+              ))}
           </div>
 
-          {/* Barras individuales de 305 cm */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h3 className="mb-3 text-base font-bold text-stone-900">
-              Plan de corte por cada listón comercial de 305 cm ({TIMBER_CUT_PLAN.totalBars} listones)
+              Plan de corte por cada listón comercial de 305 cm ({cutPlan.totalBars} listones)
             </h3>
             <div className="space-y-2.5">
-              {TIMBER_CUT_PLAN.bars.map((bar) => (
-                <div key={bar.barNumber} className="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 break-inside-avoid">
+              {cutPlan.bars.map((bar) => (
+                <div
+                  key={`${variant.id}-bar-${bar.barNumber}`}
+                  className="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 break-inside-avoid"
+                >
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-mono font-bold text-stone-900">
                       Listón #{bar.barNumber} <span className="font-normal text-stone-500">(305 cm)</span>
@@ -308,7 +331,6 @@ export function CuttingPlansView() {
                     </span>
                   </div>
 
-                  {/* Barra proporcional */}
                   <div className="flex h-7 w-full overflow-hidden rounded-lg border border-stone-300 bg-stone-200/80">
                     {bar.cuts.map((cut) => {
                       const pct = (cut.lengthCm / bar.stockCm) * 100;

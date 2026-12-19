@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Camera,
   DoorOpen,
@@ -19,7 +19,7 @@ import {
   type RoofSheetPiece,
   type TimberPiece,
 } from '../../data/houseModel';
-import { TIMBER_CUT_PLAN } from '../../utils/cuttingOptimizer';
+import type { HouseVariantSpec } from '../../data/variants';
 import {
   HouseScene,
   type CameraPreset,
@@ -28,6 +28,7 @@ import {
 } from './HouseScene';
 
 interface Viewer3DPanelProps {
+  variant: HouseVariantSpec;
   visibleLayers: Record<LayerId, boolean>;
   onToggleLayer: (layer: LayerId) => void;
   onSetLayers: (layers: Record<LayerId, boolean>) => void;
@@ -58,6 +59,7 @@ const CAMERA_BUTTONS: { id: CameraPreset; label: string }[] = [
 ];
 
 export function Viewer3DPanel({
+  variant,
   visibleLayers,
   onToggleLayer,
   onSetLayers,
@@ -75,6 +77,16 @@ export function Viewer3DPanel({
   const [selected, setSelected] = useState<SelectedItem>(null);
   const [hoverInfo, setHoverInfo] = useState<{ name: string; measure: string; hint: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(!compact);
+
+  // Limpiar piezas corridas/ocultas/seleccionadas al cambiar de modelo
+  useEffect(() => {
+    setSlidIds({});
+    setHiddenIds({});
+    setSelected(null);
+    setDoorOpen(false);
+    setExplosion(0);
+    setHoverInfo(null);
+  }, [variant.id]);
 
   const handlePanelClick = (panel: PanelPiece) => {
     setSelected({ kind: 'panel', data: panel });
@@ -108,7 +120,7 @@ export function Viewer3DPanel({
       base: true,
       floor: true,
       wallFrame: true,
-      porch: true,
+      porch: variant.hasPorch,
       wallPanels: true,
       roofFrame: true,
       roofMetal: true,
@@ -123,7 +135,7 @@ export function Viewer3DPanel({
       base: true,
       floor: true,
       wallFrame: true,
-      porch: true,
+      porch: variant.hasPorch,
       wallPanels: false,
       roofFrame: true,
       roofMetal: false,
@@ -132,10 +144,16 @@ export function Viewer3DPanel({
 
   const slidCount = Object.values(slidIds).filter(Boolean).length;
   const hiddenCount = Object.values(hiddenIds).filter(Boolean).length;
+  const availableLayers = LAYER_ORDER.filter((id) => id !== 'porch' || variant.hasPorch);
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-2xl border border-stone-300 bg-slate-100 shadow-inner ${compact ? 'h-[480px] lg:h-[640px]' : 'h-[calc(100vh-7.5rem)] min-h-[540px]'}`}>
+    <div
+      className={`relative w-full overflow-hidden rounded-2xl border border-stone-300 bg-slate-100 shadow-inner ${
+        compact ? 'h-[480px] lg:h-[640px]' : 'h-[calc(100vh-9.5rem)] min-h-[520px]'
+      }`}
+    >
       <HouseScene
+        variant={variant}
         visibleLayers={visibleLayers}
         slidIds={slidIds}
         hiddenIds={hiddenIds}
@@ -159,7 +177,9 @@ export function Viewer3DPanel({
         <div className="inline-flex items-center gap-2 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 text-xs text-stone-700 shadow-sm backdrop-blur-md">
           <Info className="h-3.5 w-3.5 shrink-0 text-amber-600" />
           <span>
-            <strong>Clic en cualquier placa o chapa</strong> para {interactionMode === 'slide' ? 'correrla y ver los tirantes' : 'ocultarla'} · <strong>Clic en la puerta</strong> para abrirla
+            <strong>Clic en cualquier placa o chapa</strong> para{' '}
+            {interactionMode === 'slide' ? 'correrla y ver los tirantes' : 'ocultarla'} ·{' '}
+            <strong>Clic en la puerta</strong> para abrirla
           </span>
         </div>
 
@@ -172,7 +192,6 @@ export function Viewer3DPanel({
         )}
       </div>
 
-      {/* Botón para abrir/cerrar panel lateral en móvil o compact */}
       {!panelOpen && (
         <button
           onClick={() => setPanelOpen(true)}
@@ -183,7 +202,6 @@ export function Viewer3DPanel({
         </button>
       )}
 
-      {/* Panel de controles flotante */}
       {panelOpen && (
         <aside className="absolute right-3 top-3 max-h-[calc(100%-1.5rem)] w-64 overflow-y-auto rounded-2xl border border-white/90 bg-white/90 p-3 shadow-lg backdrop-blur-md">
           <div className="mb-2.5 flex items-center justify-between">
@@ -200,7 +218,6 @@ export function Viewer3DPanel({
             </button>
           </div>
 
-          {/* Modo de clic en placas */}
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-0.5">
             <button
               onClick={() => setInteractionMode('slide')}
@@ -220,9 +237,8 @@ export function Viewer3DPanel({
             </button>
           </div>
 
-          {/* Toggles de capas */}
           <div className="mb-3 space-y-1">
-            {LAYER_ORDER.map((id) => {
+            {availableLayers.map((id) => {
               const meta = LAYER_META[id];
               const active = visibleLayers[id];
               return (
@@ -248,7 +264,6 @@ export function Viewer3DPanel({
             })}
           </div>
 
-          {/* Vista explosiva */}
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50/80 p-2">
             <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-stone-700">
               <span>Desarmar (Explosión)</span>
@@ -265,7 +280,6 @@ export function Viewer3DPanel({
             />
           </div>
 
-          {/* Acciones rápidas */}
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => setDoorOpen((v) => !v)}
@@ -317,7 +331,6 @@ export function Viewer3DPanel({
         </aside>
       )}
 
-      {/* Inspector de pieza seleccionada abajo a la izquierda */}
       {selected && (
         <div className="absolute bottom-14 left-3 max-w-xs rounded-2xl border border-sky-300 bg-white/95 p-3 shadow-lg backdrop-blur-md">
           <div className="mb-1 flex items-start justify-between gap-2">
@@ -343,22 +356,26 @@ export function Viewer3DPanel({
           <div className="font-mono text-[11px] font-semibold text-stone-700">
             {selected.kind === 'timber' && (
               <>
-                Corte exacto: {(selected.data.lengthM * 100).toFixed(1)} cm · Listón comercial #{TIMBER_CUT_PLAN.pieceToBarMap[selected.data.id] ?? '-'}
+                Corte exacto: {(selected.data.lengthM * 100).toFixed(1)} cm · Listón comercial #
+                {variant.timberCutPlan.pieceToBarMap[selected.data.id] ?? '-'}
               </>
             )}
             {selected.kind === 'panel' && (
-              <>Medida: {selected.data.widthCm} × {selected.data.heightCm} cm · Fenólico 18 mm</>
+              <>
+                Medida: {selected.data.widthCm} × {selected.data.heightCm} cm · Fenólico 18 mm
+              </>
             )}
             {selected.kind === 'sheet' && (
-              <>Cubre: {selected.data.widthCm} × {selected.data.lengthCm} cm</>
+              <>
+                Cubre: {selected.data.widthCm} × {selected.data.lengthCm} cm
+              </>
             )}
           </div>
           <p className="mt-1 text-[11px] leading-snug text-stone-600">{selected.data.notes}</p>
         </div>
       )}
 
-      {/* Barra inferior de cámaras */}
-      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-center pointer-events-none">
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-center">
         <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/90 bg-white/90 px-2 py-1.5 shadow-md backdrop-blur-md">
           <Camera className="mx-1 h-3.5 w-3.5 shrink-0 text-stone-400" />
           {CAMERA_BUTTONS.map((btn) => (

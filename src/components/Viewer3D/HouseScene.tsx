@@ -3,16 +3,13 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Grid, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import {
-  DIMS,
-  PANEL_PIECES,
-  ROOF_SHEETS,
-  TIMBER_PIECES,
-  type LayerId,
-  type PanelPiece,
-  type RoofSheetPiece,
-  type TimberPiece,
+import type {
+  LayerId,
+  PanelPiece,
+  RoofSheetPiece,
+  TimberPiece,
 } from '../../data/houseModel';
+import type { HouseVariantSpec } from '../../data/variants';
 import { getProceduralTextures } from '../../utils/textures';
 import { DimensionLines } from './DimensionLines';
 
@@ -26,6 +23,7 @@ export type SelectedItem =
   | null;
 
 export interface HouseSceneProps {
+  variant: HouseVariantSpec;
   visibleLayers: Record<LayerId, boolean>;
   slidIds: Record<string, boolean>;
   hiddenIds: Record<string, boolean>;
@@ -44,31 +42,49 @@ export interface HouseSceneProps {
   onClearSelection: () => void;
 }
 
-const CENTER = new THREE.Vector3(DIMS.TOTAL_W / 2, 1.15, DIMS.TOTAL_D / 2);
+function getCameraPresets(variant: HouseVariantSpec): Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> {
+  const { TOTAL_W: W, TOTAL_D: D, RIDGE_Y: R } = variant.dims;
+  const cx = W / 2;
+  const cz = D / 2;
+  const cy = R * 0.45;
+  const scale = variant.id === 'compact' ? 0.78 : 1;
 
-const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
-  iso: { pos: [5.4, 3.55, 6.2], target: [1.22, 1.12, 1.52] },
-  front: { pos: [1.22, 1.55, 6.8], target: [1.22, 1.18, 1.65] },
-  left: { pos: [-4.6, 1.75, 1.52], target: [1.22, 1.18, 1.52] },
-  right: { pos: [7.0, 1.75, 1.52], target: [1.22, 1.18, 1.52] },
-  back: { pos: [1.22, 1.7, -4.2], target: [1.22, 1.18, 1.2] },
-  top: { pos: [1.22, 7.6, 1.55], target: [1.22, 0.2, 1.52] },
-  inside: { pos: [1.35, 1.1, 2.75], target: [1.15, 1.0, 0.65] },
-};
+  return {
+    iso: { pos: [cx + 4.2 * scale, cy + 2.4 * scale, cz + 4.7 * scale], target: [cx, cy, cz] },
+    front: { pos: [cx, cy + 0.35, D + 5.1 * scale], target: [cx, cy, cz] },
+    left: { pos: [-4.5 * scale, cy + 0.55, cz], target: [cx, cy, cz] },
+    right: { pos: [W + 4.5 * scale, cy + 0.55, cz], target: [cx, cy, cz] },
+    back: { pos: [cx, cy + 0.55, -4.3 * scale], target: [cx, cy, cz] },
+    top: { pos: [cx, 7.2 * scale, cz + 0.05], target: [cx, 0.2, cz] },
+    inside: {
+      pos: [cx + 0.1, variant.id === 'compact' ? 0.92 : 1.1, D - 0.25],
+      target: [cx - 0.08, 0.85, 0.55],
+    },
+  };
+}
 
-function CameraRig({ preset, trigger }: { preset: CameraPreset; trigger: number }) {
+function CameraRig({
+  variant,
+  preset,
+  trigger,
+}: {
+  variant: HouseVariantSpec;
+  preset: CameraPreset;
+  trigger: number;
+}) {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const animating = useRef(false);
-  const desiredPos = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.pos));
-  const desiredTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.target));
+  const presets = useMemo(() => getCameraPresets(variant), [variant]);
+  const desiredPos = useRef(new THREE.Vector3(...presets.iso.pos));
+  const desiredTarget = useRef(new THREE.Vector3(...presets.iso.target));
 
   useEffect(() => {
-    const p = CAMERA_PRESETS[preset];
+    const p = presets[preset];
     desiredPos.current.set(...p.pos);
     desiredTarget.current.set(...p.target);
     animating.current = true;
-  }, [preset, trigger]);
+  }, [presets, preset, trigger]);
 
   useFrame((_, delta) => {
     if (!animating.current || !controlsRef.current) return;
@@ -90,10 +106,10 @@ function CameraRig({ preset, trigger }: { preset: CameraPreset; trigger: number 
       makeDefault
       enableDamping
       dampingFactor={0.08}
-      minDistance={1.1}
+      minDistance={1.0}
       maxDistance={15}
       maxPolarAngle={Math.PI / 2 - 0.03}
-      target={[CENTER.x, CENTER.y, CENTER.z]}
+      target={[variant.dims.TOTAL_W / 2, variant.dims.RIDGE_Y * 0.45, variant.dims.TOTAL_D / 2]}
       onStart={() => {
         animating.current = false;
       }}
@@ -326,17 +342,14 @@ function PanelMesh({
               emissiveIntensity={hovered ? 0.16 : 0}
             />
           </mesh>
-          {/* Marco decorativo simple de la puerta */}
           <mesh position={[w / 2, h / 2, 0.008]} castShadow>
             <boxGeometry args={[w - 0.1, h - 0.1, 0.012]} />
             <meshStandardMaterial color="#b98349" roughness={0.75} />
           </mesh>
-          {/* Picaporte */}
           <mesh position={[w - 0.08, h * 0.48, 0.025]} castShadow rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.022, 0.022, 0.032, 16]} />
             <meshStandardMaterial color="#eab308" metalness={0.7} roughness={0.28} />
           </mesh>
-          {/* Bisagras exteriores */}
           {[0.22, h - 0.22].map((hy, i) => (
             <mesh key={i} position={[0.002, hy, 0.004]}>
               <cylinderGeometry args={[0.009, 0.009, 0.07, 10]} />
@@ -471,17 +484,18 @@ function RoofSheetMesh({
   );
 }
 
-function GroundSlab() {
+function GroundSlab({ variant }: { variant: HouseVariantSpec }) {
   const textures = useMemo(() => getProceduralTextures(), []);
+  const W = variant.dims.TOTAL_W;
+  const D = variant.dims.TOTAL_D;
   return (
     <group>
-      {/* Carpeta de apoyo (ligeramente más grande que la casita) */}
-      <mesh receiveShadow position={[DIMS.TOTAL_W / 2, -0.025, DIMS.TOTAL_D / 2]}>
-        <boxGeometry args={[DIMS.TOTAL_W + 1.1, 0.05, DIMS.TOTAL_D + 1.1]} />
+      <mesh receiveShadow position={[W / 2, -0.025, D / 2]}>
+        <boxGeometry args={[W + 1.0, 0.05, D + 1.0]} />
         <meshStandardMaterial map={textures.concrete} color="#dcdad4" roughness={0.95} />
       </mesh>
       <Grid
-        position={[DIMS.TOTAL_W / 2, -0.049, DIMS.TOTAL_D / 2]}
+        position={[W / 2, -0.049, D / 2]}
         args={[24, 24]}
         cellSize={0.5}
         cellThickness={0.5}
@@ -497,11 +511,14 @@ function GroundSlab() {
 }
 
 export function HouseScene(props: HouseSceneProps) {
+  const { variant } = props;
+  const initialPos = getCameraPresets(variant).iso.pos;
+
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: CAMERA_PRESETS.iso.pos, fov: 38, near: 0.1, far: 60 }}
+      camera={{ position: initialPos, fov: 38, near: 0.1, far: 60 }}
       onPointerMissed={() => props.onClearSelection()}
       className="w-full h-full"
     >
@@ -525,17 +542,16 @@ export function HouseScene(props: HouseSceneProps) {
       />
       <directionalLight position={[-6, 4, -5]} intensity={0.4} color="#dbeafe" />
 
-      <GroundSlab />
+      <GroundSlab variant={variant} />
       <ContactShadows
-        position={[DIMS.TOTAL_W / 2, 0.002, DIMS.TOTAL_D / 2]}
+        position={[variant.dims.TOTAL_W / 2, 0.002, variant.dims.TOTAL_D / 2]}
         opacity={0.28}
         scale={10}
         blur={2}
         far={4}
       />
 
-      {/* Tirantes y estructura de pino 2"x2" */}
-      {TIMBER_PIECES.map((piece) =>
+      {variant.timbers.map((piece) =>
         props.visibleLayers[piece.layer] ? (
           <TimberMesh
             key={piece.id}
@@ -548,8 +564,7 @@ export function HouseScene(props: HouseSceneProps) {
         ) : null
       )}
 
-      {/* Placas de fenólico 18 mm */}
-      {PANEL_PIECES.map((panel) =>
+      {variant.panels.map((panel) =>
         props.visibleLayers[panel.layer] && !props.hiddenIds[panel.id] ? (
           <PanelMesh
             key={panel.id}
@@ -566,9 +581,8 @@ export function HouseScene(props: HouseSceneProps) {
         ) : null
       )}
 
-      {/* Chapas del techo */}
       {props.visibleLayers.roofMetal &&
-        ROOF_SHEETS.map((sheet) =>
+        variant.roofSheets.map((sheet) =>
           !props.hiddenIds[sheet.id] ? (
             <RoofSheetMesh
               key={sheet.id}
@@ -583,9 +597,9 @@ export function HouseScene(props: HouseSceneProps) {
           ) : null
         )}
 
-      {props.showDimensions && <DimensionLines visibleLayers={props.visibleLayers} />}
+      {props.showDimensions && <DimensionLines variant={variant} visibleLayers={props.visibleLayers} />}
 
-      <CameraRig preset={props.cameraPreset} trigger={props.cameraTrigger} />
+      <CameraRig variant={variant} preset={props.cameraPreset} trigger={props.cameraTrigger} />
     </Canvas>
   );
 }
