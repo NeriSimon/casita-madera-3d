@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+}
+
+@media print {
+  header {
+    position: static !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid #d6d3d1 !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
